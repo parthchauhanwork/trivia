@@ -1,7 +1,7 @@
 export const firebaseConfig = {
   apiKey: "AIzaSyAA9U0a18ui5_lk9pU8vfZyznaAuh8tATE",
   authDomain: "trivia-c46c7.firebaseapp.com",
-  databaseURL: "https://trivia-c46c7-default-rtdb.firebaseio.com",
+  databaseURL: "https://trivia-c46c7-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "trivia-c46c7",
   storageBucket: "trivia-c46c7.firebasestorage.app",
   messagingSenderId: "940507954930",
