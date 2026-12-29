@@ -6,7 +6,6 @@
   <title>Bharat IQ — Host & Admin Studio</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>IQ</text></svg>" />
-  <!-- Free client-side QR generator -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body data-theme="midnight">
@@ -36,7 +35,7 @@
     </div>
   </main>
 
-  <!-- DASHBOARD VIEW (Multi-Quiz Library + CSV Upload) -->
+  <!-- DASHBOARD VIEW -->
   <div id="dashboard-view" class="page-wrap hidden">
     <header class="top-bar">
       <div class="brand">
@@ -47,23 +46,33 @@
         </div>
       </div>
       <div class="hud">
-        <select id="admin-theme-select" style="width:auto;">
-          <option value="midnight">Theme: Midnight</option>
-          <option value="light">Theme: Light</option>
-          <option value="saffron">Theme: Saffron</option>
-          <option value="emerald">Theme: Emerald</option>
-        </select>
-        <button id="logout-btn" class="btn btn-ghost">Sign Out</button>
+        <button id="open-settings-btn" class="icon-btn" title="Settings" aria-label="Settings">⚙️</button>
+        <button id="logout-btn" class="btn btn-ghost btn-sm">Sign Out</button>
       </div>
     </header>
 
-    <!-- Create / Upload New Quiz -->
+    <!-- Active / Resumable Live Session Banner -->
+    <div id="active-session-banner" class="active-banner hidden">
+      <div>
+        <strong id="banner-session-title">Live Session Active</strong>
+        <p class="muted small" id="banner-session-meta">PIN: ------ · Status: LOBBY</p>
+      </div>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button id="resume-session-btn" class="btn btn-secondary btn-sm">Return to Live Session →</button>
+        <button id="discard-session-btn" class="btn btn-danger btn-sm">End Session</button>
+      </div>
+    </div>
+
+    <!-- Create / Upload New Quiz via CSV -->
     <section class="card">
-      <h2 style="margin-bottom:0.75rem;">Add a New Quiz Pack (CSV)</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+        <h2>Import Quiz Pack (CSV)</h2>
+        <button id="new-blank-quiz-btn" class="btn btn-ghost btn-sm">+ New Quiz in Console</button>
+      </div>
       <div class="grid-3">
         <div>
           <label for="new-quiz-title">Quiz Title</label>
-          <input id="new-quiz-title" placeholder="e.g. Bollywood Trivia" />
+          <input id="new-quiz-title" placeholder="e.g. World History Quiz" />
         </div>
         <div>
           <label for="new-quiz-theme">Visual Theme</label>
@@ -75,12 +84,12 @@
           </select>
         </div>
         <div>
-          <label for="new-quiz-csv">Upload CSV (template format)</label>
+          <label for="new-quiz-csv">Upload CSV</label>
           <input id="new-quiz-csv" type="file" accept=".csv" />
         </div>
       </div>
-      <div style="margin-top:0.8rem; display:flex; gap:0.6rem; align-items:center;">
-        <button id="save-quiz-btn" class="btn btn-primary">Save Quiz to Library</button>
+      <div style="margin-top:0.8rem; display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+        <button id="save-quiz-btn" class="btn btn-primary">Save CSV Quiz to Library</button>
         <span id="upload-status" class="muted small"></span>
       </div>
     </section>
@@ -90,26 +99,63 @@
       <h2 style="margin-bottom:0.75rem;">Your Quiz Library</h2>
       <div id="quiz-library-grid" class="grid-3"></div>
     </section>
+
+    <!-- Interactive Question & Image Editor Console -->
+    <section id="editor-console" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+        <div>
+          <h2 id="editor-heading">Question &amp; Image Console</h2>
+          <p class="muted small">Edit questions, options, timers, points, and question/reveal images directly.</p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button id="editor-add-q-btn" class="btn btn-ghost btn-sm">+ Add Question</button>
+          <button id="editor-save-btn" class="btn btn-primary btn-sm">Save Quiz Changes</button>
+          <button id="editor-close-btn" class="btn btn-ghost btn-sm">Close</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:0.85rem;">
+        <div>
+          <label for="editor-title">Quiz Title</label>
+          <input id="editor-title" />
+        </div>
+        <div>
+          <label for="editor-theme">Theme</label>
+          <select id="editor-theme">
+            <option value="midnight">Midnight</option>
+            <option value="saffron">Saffron</option>
+            <option value="emerald">Emerald</option>
+            <option value="light">Light</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="editor-questions-list" class="editor-q-list"></div>
+      <p id="editor-status" class="muted small" style="margin-top:0.65rem;"></p>
+    </section>
   </div>
 
-  <!-- LIVE HOST VIEW (QR Code, Lobby, Question Control, Leaderboard) -->
+  <!-- LIVE HOST VIEW -->
   <div id="host-view" class="app-shell hidden">
     <header class="top-bar">
       <div class="brand">
         <span class="brand-badge">LIVE</span>
         <div>
           <div class="brand-title" id="host-quiz-title">Quiz Title</div>
-          <div class="brand-sub" id="host-status-label">Lobby</div>
+          <div class="brand-sub" id="host-status-label">LOBBY</div>
         </div>
       </div>
       <div class="hud">
         <div class="pill" id="host-pin-pill">PIN: ------</div>
-        <div class="pill" id="host-player-count">0 players</div>
-        <button id="host-exit-btn" class="btn btn-ghost">Exit to Studio</button>
+        <div class="pill" id="host-player-count">0/0 answered</div>
+        <button id="host-settings-btn" class="icon-btn" title="Settings" aria-label="Settings">⚙️</button>
+        <button id="host-back-studio-btn" class="btn btn-ghost btn-sm">← Studio (Keep Live)</button>
       </div>
     </header>
 
     <main class="card quiz-card">
+      <div class="timer-track"><div class="timer-fill" id="host-timer-fill"></div></div>
+
       <!-- Lobby with QR Code -->
       <div id="host-lobby" class="grid-2" style="margin:auto; width:100%; align-items:center;">
         <div style="text-align:center; display:flex; flex-direction:column; gap:0.6rem; align-items:center;">
@@ -127,6 +173,10 @@
 
       <!-- Active Question / Reveal -->
       <div id="host-question-area" class="hidden" style="display:flex; flex-direction:column; gap:0.6rem; height:100%; min-height:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="pill" id="host-q-counter">Q1</span>
+          <span class="pill" id="host-timer-pill">--s</span>
+        </div>
         <div class="media-slot hidden" id="host-media-slot">
           <img id="host-stage-image" alt="Question visual" />
         </div>
@@ -146,12 +196,61 @@
     </main>
 
     <footer class="bottom-bar">
-      <button id="host-reveal-btn" class="btn btn-secondary hidden">Reveal Answer</button>
-      <div style="display:flex; gap:0.5rem;">
-        <button id="host-next-btn" class="btn btn-primary hidden">Next Question →</button>
-        <button id="host-end-btn" class="btn btn-danger hidden">End Session</button>
+      <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+        <button id="host-prev-btn" class="btn btn-ghost btn-sm hidden">← Prev Q</button>
+        <button id="host-reveal-btn" class="btn btn-secondary btn-sm hidden">Reveal Answer</button>
+      </div>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button id="host-next-btn" class="btn btn-primary btn-sm hidden">Next Question →</button>
+        <button id="host-end-btn" class="btn btn-danger btn-sm hidden">End Session</button>
       </div>
     </footer>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⚙️ Studio Settings</h3>
+        <button id="close-settings-btn" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div>
+        <label for="admin-theme-select">Theme</label>
+        <select id="admin-theme-select">
+          <option value="midnight">Midnight</option>
+          <option value="light">Light</option>
+          <option value="saffron">Saffron</option>
+          <option value="emerald">Emerald</option>
+        </select>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <strong>Auto-Reveal When All Answered</strong>
+          <p class="muted small">Automatically reveal answer &amp; scores like Kahoot once every player submits.</p>
+        </div>
+        <input id="setting-auto-reveal" type="checkbox" checked />
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <strong>Speed-Based Kahoot Scoring</strong>
+          <p class="muted small">Up to 1,000 pts (2,000 on Double) based on response speed.</p>
+        </div>
+        <input id="setting-speed-scoring" type="checkbox" checked />
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <strong>Show Question &amp; Reveal Images</strong>
+          <p class="muted small">Display media slots on host and player stages when URLs are set.</p>
+        </div>
+        <input id="setting-show-images" type="checkbox" checked />
+      </div>
+
+      <button id="save-settings-btn" class="btn btn-primary">Save Settings</button>
+    </div>
   </div>
 
   <script type="module" src="admin.js"></script>

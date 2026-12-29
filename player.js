@@ -12,7 +12,6 @@ import { firebaseConfig } from "./firebase-config.js";
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-// Pre-fill PIN from QR code URL (?pin=123456)
 const params = new URLSearchParams(window.location.search);
 const urlPin = params.get("pin");
 const pinInput = document.getElementById("pin-input");
@@ -40,11 +39,11 @@ document.getElementById("join-btn").addEventListener("click", async () => {
   const pin = pinInput.value.trim();
   const name = document.getElementById("name-input").value.trim();
 
-  if (!pin || pin.length < 4) return showError("Please enter a valid Game PIN.");
-  if (!name) return showError("Please enter your nickname.");
+  if (!pin || pin.length < 4) return showError("Enter a valid game PIN.");
+  if (!name) return showError("Enter your nickname.");
 
   const sessionSnap = await get(ref(db, `sessions/${pin}`));
-  if (!sessionSnap.exists()) return showError("No active quiz found with that PIN.");
+  if (!sessionSnap.exists()) return showError("Session not found. Check the PIN.");
 
   currentPin = pin;
   playerName = name;
@@ -68,6 +67,16 @@ document.getElementById("leave-btn").addEventListener("click", () => {
   clearInterval(timerId);
   window.location.href = window.location.pathname;
 });
+
+function computeKahootPoints(q, startedAt, speedScoring = true) {
+  const baseMax = q.points === "double" ? 2000 : 1000;
+  if (!speedScoring) return q.points === "double" ? 1000 : 500;
+  const durationMs = Math.max(1000, Number(q.time || 20) * 1000);
+  const elapsedMs = Math.max(0, Date.now() - (startedAt || Date.now()));
+  const ratio = Math.max(0, Math.min(1, 1 - elapsedMs / durationMs));
+  // Kahoot-style floor (50% for any on-time answer + 50% speed bonus)
+  return Math.round(baseMax * (0.5 + 0.5 * ratio));
+}
 
 function listenToSession(pin) {
   onValue(ref(db, `sessions/${pin}`), (snap) => {
@@ -100,11 +109,10 @@ function listenToSession(pin) {
       qWrap.classList.add("hidden");
       fin.classList.remove("hidden");
       document.getElementById("p-final-score").textContent = `${playerScore} pts`;
-      document.getElementById("p-q-counter").textContent = "Finished";
+      document.getElementById("p-final-rank").textContent = "Great game!";
       return;
     }
 
-    // Active question or reveal
     lobby.classList.add("hidden");
     fin.classList.add("hidden");
     qWrap.classList.remove("hidden");
@@ -119,10 +127,9 @@ function listenToSession(pin) {
     document.getElementById("p-question-text").textContent = q.question;
 
     const ptsPill = document.getElementById("p-points-pill");
-    ptsPill.textContent = q.points === "double" ? "2× Double" : "Standard";
+    ptsPill.textContent = q.points === "double" ? "2x Double (2000)" : "Speed (1000)";
     ptsPill.classList.toggle("double", q.points === "double");
 
-    // Image (supports separate questionImage & revealImage URLs)
     const imgSlot = document.getElementById("p-media-slot");
     const imgEl = document.getElementById("p-stage-image");
     const imgSrc = isRevealed && q.revealImage ? q.revealImage : q.questionImage;
@@ -133,23 +140,23 @@ function listenToSession(pin) {
       imgSlot.classList.add("hidden");
     }
 
-    // Timer
-    if (idx !== currentQIndex) {
-      currentQIndex = idx;
-      clearInterval(timerId);
-      let t = Number(q.time || 20);
-      const timerPill = document.getElementById("p-timer-pill");
-      timerPill.textContent = `${t}s`;
-      timerId = setInterval(() => {
-        t--;
-        timerPill.textContent = `${Math.max(0, t)}s`;
-        timerPill.classList.toggle("urgent", t <= 5);
-        if (t <= 0) clearInterval(timerId);
-      }, 1000);
-    }
-    if (isRevealed) clearInterval(timerId);
+    const durationSec = Number(q.time || 20);
+    const startedAt = s.questionStartedAt || Date.now();
+    clearInterval(timerId);
+    const updateTimer = () => {
+      const elapsed = (Date.now() - startedAt) / 1000;
+      const rem = Math.max(0, Math.ceil(durationSec - elapsed));
+      const pct = Math.max(0, Math.min(100, (1 - elapsed / durationSec) * 100));
+      document.getElementById("p-timer-pill").textContent = isRevealed ? "Revealed" : `${rem}s`;
+      const fill = document.getElementById("p-timer-fill");
+      if (fill) {
+        fill.style.width = isRevealed ? "0%" : `${pct}%`;
+        fill.classList.toggle("urgent", !isRevealed && rem <= 5);
+      }
+    };
+    updateTimer();
+    if (!isRevealed) timerId = setInterval(updateTimer, 250);
 
-    // Options
     const grid = document.getElementById("p-options-grid");
     grid.innerHTML = "";
     const opts = q.type === "truefalse" ? ["True", "False"] : (q.options || []);
@@ -158,8 +165,9 @@ function listenToSession(pin) {
     opts.forEach((opt, i) => {
       const val = q.type === "truefalse" ? opt.toLowerCase() : String(i + 1);
       const btn = document.createElement("button");
+      btn.type = "button";
       btn.className = "option-btn";
-      btn.disabled = isRevealed || answeredForQ.has(idx);
+      btn.disabled = isRevealed || answeredForQ.has(idx) || !!myAns;
 
       if (myAns && myAns.choice === val) btn.classList.add("selected");
       if (isRevealed) {
@@ -175,28 +183,29 @@ function listenToSession(pin) {
       btn.append(key, txt);
 
       btn.addEventListener("click", async () => {
-        if (answeredForQ.has(idx) || isRevealed) return;
+        if (answeredForQ.has(idx) || isRevealed || myAns) return;
         answeredForQ.add(idx);
         const correct = val === String(q.correct).toLowerCase();
-        const gained = correct ? (q.points === "double" ? 200 : 100) : 0;
+        const gained = correct ? computeKahootPoints(q, startedAt, s.speedScoring !== false) : 0;
 
         await set(ref(db, `sessions/${pin}/answers/${idx}/${playerId}`), {
           choice: val,
           correct,
+          pointsEarned: gained,
           at: Date.now()
         });
         if (gained > 0) {
-          await update(ref(db, `sessions/${pin}/players/${playerId}`), {
-            score: (playerScore || 0) + gained
-          });
+          const nextScore = (playerScore || 0) + gained;
+          playerScore = nextScore;
+          await update(ref(db, `sessions/${pin}/players/${playerId}`), { score: nextScore });
         }
-        document.getElementById("p-status-msg").textContent = "Answer locked! Waiting for host reveal...";
+        document.getElementById("p-status-msg").textContent =
+          correct ? `Locked in! (+${gained} pts)` : "Answer locked in. Waiting for reveal...";
       });
 
       grid.appendChild(btn);
     });
 
-    // Note card
     const noteCard = document.getElementById("p-note-card");
     const statusMsg = document.getElementById("p-status-msg");
     if (isRevealed) {
@@ -206,11 +215,12 @@ function listenToSession(pin) {
       } else {
         noteCard.classList.add("hidden");
       }
-      if (!myAns) statusMsg.textContent = "Time's up!";
-      else statusMsg.textContent = myAns.correct ? "✅ Correct!" : "❌ Not quite!";
+      if (!myAns) statusMsg.textContent = "Time's up — no answer submitted.";
+      else statusMsg.textContent = myAns.correct ? `Correct! +${myAns.pointsEarned || 0} pts` : "Not quite — check the highlight.";
     } else {
       noteCard.classList.add("hidden");
-      if (!myAns) statusMsg.textContent = "";
+      if (myAns) statusMsg.textContent = `Answer locked in. Waiting for others...`;
+      else statusMsg.textContent = "";
     }
   });
 }
