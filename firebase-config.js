@@ -11,9 +11,3 @@ export const firebaseConfig = {
 export const ALLOWED_ADMIN_EMAILS = [
   "parthchauhanwork@gmail.com"
 ];
-```[cite: 4, 10]
-
-### Next Steps
-* Confirm `databaseURL` matches the exact URL shown in **Realtime Database** (if you haven't set it yet, leave it as your project's RTDB URL)[cite: 4].
-* Save, commit, and push `firebase-config.js` to GitHub Pages, then hard-refresh `admin.html` (`Ctrl+Shift+R` or `Cmd+Shift+R`).
-* If it still points to line 17, paste your current `firebase-config.js` here and I'll spot the exact character.
