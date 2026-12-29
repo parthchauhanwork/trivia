@@ -12,6 +12,6 @@ export const firebaseConfig = {
 
 // Optional: restrict which email addresses can use the Host/Admin dashboard.
 // Leave empty [] to allow any authenticated user you created in Firebase Auth.
-export const ALLOWED_ADMIN_EMAILS = "parthchauhan@gmail.com"
-  // "you@example.com"
+export const ALLOWED_ADMIN_EMAILS = [
+  "parthchauhanwork@gmail.com"
 ];
