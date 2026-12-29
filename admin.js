@@ -129,11 +129,13 @@ function parseCSV(text) {
       else cur += ch;
     } else {
       if (ch === '"') inQuotes = true;
-      else if (ch === ",") { row.push(cur); cur = ""; }
-      else if (ch === "
-" || ch === "") {
-        if (ch === "" && next === "
-") i++;
+else if (ch === ",") { row.push(cur); cur = ""; }
+   else if (ch === "\n" || ch === "\r") {
+     if (ch === "\r" && next === "\n") i++;
+     row.push(cur);
+     if (row.some(c => c.trim() !== "")) rows.push(row);
+     row = []; cur = "";
+   } else cur += ch;
         row.push(cur);
         if (row.some(c => c.trim() !== "")) rows.push(row);
         row = []; cur = "";
