@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bharat IQ — Host & Admin Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Free client-side QR generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body data-theme="midnight">
+  <!-- AUTH VIEW -->
+  <main id="auth-view" class="center-screen">
+    <div class="card auth-card">
+      <div class="brand">
+        <span class="brand-badge">IQ</span>
+        <div>
+          <h1 class="brand-title">Host / Admin Login</h1>
+          <p class="brand-sub">Sign in with Firebase Auth to host quizzes</p>
+        </div>
+      </div>
+
+      <div>
+        <label for="admin-email">Email</label>
+        <input id="admin-email" type="email" placeholder="host@example.com" />
+      </div>
+      <div>
+        <label for="admin-password">Password</label>
+        <input id="admin-password" type="password" placeholder="••••••••" />
+      </div>
+
+      <p id="auth-error" class="error-text hidden"></p>
+      <button id="login-btn" class="btn btn-primary">Sign In</button>
+      <a href="index.html" class="btn btn-ghost">← Back to Player Join</a>
+    </div>
+  </main>
+
+  <!-- DASHBOARD VIEW (Multi-Quiz Library + CSV Upload) -->
+  <div id="dashboard-view" class="page-wrap hidden">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">IQ</span>
+        <div>
+          <h1 class="brand-title">Host Studio</h1>
+          <p class="brand-sub" id="admin-user-label">Signed in</p>
+        </div>
+      </div>
+      <div class="hud">
+        <select id="admin-theme-select" style="width:auto;">
+          <option value="midnight">Theme: Midnight</option>
+          <option value="light">Theme: Light</option>
+          <option value="saffron">Theme: Saffron</option>
+          <option value="emerald">Theme: Emerald</option>
+        </select>
+        <button id="logout-btn" class="btn btn-ghost">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- Create / Upload New Quiz -->
+    <section class="card">
+      <h2 style="margin-bottom:0.75rem;">Add a New Quiz Pack (CSV)</h2>
+      <div class="grid-3">
+        <div>
+          <label for="new-quiz-title">Quiz Title</label>
+          <input id="new-quiz-title" placeholder="e.g. Bollywood Trivia" />
+        </div>
+        <div>
+          <label for="new-quiz-theme">Visual Theme</label>
+          <select id="new-quiz-theme">
+            <option value="midnight">Midnight</option>
+            <option value="saffron">Saffron</option>
+            <option value="emerald">Emerald</option>
+            <option value="light">Light</option>
+          </select>
+        </div>
+        <div>
+          <label for="new-quiz-csv">Upload CSV (template format)</label>
+          <input id="new-quiz-csv" type="file" accept=".csv" />
+        </div>
+      </div>
+      <div style="margin-top:0.8rem; display:flex; gap:0.6rem; align-items:center;">
+        <button id="save-quiz-btn" class="btn btn-primary">Save Quiz to Library</button>
+        <span id="upload-status" class="muted small"></span>
+      </div>
+    </section>
+
+    <!-- Quiz Library -->
+    <section>
+      <h2 style="margin-bottom:0.75rem;">Your Quiz Library</h2>
+      <div id="quiz-library-grid" class="grid-3"></div>
+    </section>
+  </div>
+
+  <!-- LIVE HOST VIEW (QR Code, Lobby, Question Control, Leaderboard) -->
+  <div id="host-view" class="app-shell hidden">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">LIVE</span>
+        <div>
+          <div class="brand-title" id="host-quiz-title">Quiz Title</div>
+          <div class="brand-sub" id="host-status-label">Lobby</div>
+        </div>
+      </div>
+      <div class="hud">
+        <div class="pill" id="host-pin-pill">PIN: ------</div>
+        <div class="pill" id="host-player-count">0 players</div>
+        <button id="host-exit-btn" class="btn btn-ghost">Exit to Studio</button>
+      </div>
+    </header>
+
+    <main class="card quiz-card">
+      <!-- Lobby with QR Code -->
+      <div id="host-lobby" class="grid-2" style="margin:auto; width:100%; align-items:center;">
+        <div style="text-align:center; display:flex; flex-direction:column; gap:0.6rem; align-items:center;">
+          <span class="muted small">Scan QR Code or open URL with PIN</span>
+          <div class="qr-box" id="qr-container"></div>
+          <div class="pin-display" id="host-pin-big">000000</div>
+          <p class="muted small" id="join-url-label" style="word-break:break-all;"></p>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:0.75rem;">
+          <h3>Players Joined</h3>
+          <div id="host-player-list" class="player-chip-list"></div>
+          <button id="start-game-btn" class="btn btn-primary" style="margin-top:0.5rem;">Start Quiz →</button>
+        </div>
+      </div>
+
+      <!-- Active Question / Reveal -->
+      <div id="host-question-area" class="hidden" style="display:flex; flex-direction:column; gap:0.6rem; height:100%; min-height:0;">
+        <div class="media-slot hidden" id="host-media-slot">
+          <img id="host-stage-image" alt="Question visual" />
+        </div>
+        <h2 class="question-text" id="host-question-text"></h2>
+        <div class="options-grid" id="host-options-grid"></div>
+        <div class="note-card hidden" id="host-note-card">
+          <div class="note-header">💡 Behind the Scenes</div>
+          <p class="note-text" id="host-note-text"></p>
+        </div>
+      </div>
+
+      <!-- Final Leaderboard -->
+      <div id="host-leaderboard-area" class="hidden" style="display:flex; flex-direction:column; gap:0.75rem; height:100%; min-height:0;">
+        <h2>🏆 Final Leaderboard</h2>
+        <div id="host-leaderboard" class="leaderboard"></div>
+      </div>
+    </main>
+
+    <footer class="bottom-bar">
+      <button id="host-reveal-btn" class="btn btn-secondary hidden">Reveal Answer</button>
+      <div style="display:flex; gap:0.5rem;">
+        <button id="host-next-btn" class="btn btn-primary hidden">Next Question →</button>
+        <button id="host-end-btn" class="btn btn-danger hidden">End Session</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bharat IQ — Join Live Quiz</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="midnight" class="locked-view">
+  <!-- JOIN VIEW -->
+  <main id="join-view" class="center-screen">
+    <div class="card auth-card">
+      <div class="brand">
+        <span class="brand-badge">IQ</span>
+        <div>
+          <h1 class="brand-title">Bharat IQ Live</h1>
+          <p class="brand-sub">Enter the game PIN to play (no login needed)</p>
+        </div>
+      </div>
+
+      <div>
+        <label for="pin-input">Game PIN</label>
+        <input id="pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="e.g. 482910" />
+      </div>
+
+      <div>
+        <label for="name-input">Your Nickname</label>
+        <input id="name-input" type="text" maxlength="20" placeholder="e.g. Aarav" />
+      </div>
+
+      <p id="join-error" class="error-text hidden"></p>
+      <button id="join-btn" class="btn btn-primary">Join Game →</button>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.4rem;">
+        <span class="muted small">Are you the quiz host?</span>
+        <a href="admin.html" class="btn btn-ghost" style="padding:0.35rem 0.65rem; font-size:0.78rem;">Host / Admin Login</a>
+      </div>
+    </div>
+  </main>
+
+  <!-- LIVE PLAYER VIEW (Locked 100dvh Viewport) -->
+  <div id="play-view" class="app-shell hidden">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">IQ</span>
+        <div>
+          <div class="brand-title" id="player-name-label">Player</div>
+          <div class="brand-sub" id="session-pin-label">PIN: ------</div>
+        </div>
+      </div>
+      <div class="hud">
+        <div class="pill" id="p-points-pill">Standard</div>
+        <div class="pill" id="p-timer-pill">--s</div>
+        <div class="pill" id="p-score-pill">0 pts</div>
+      </div>
+    </header>
+
+    <main class="card quiz-card" id="p-stage">
+      <!-- Waiting Lobby -->
+      <div id="p-lobby" style="margin:auto; text-align:center; display:flex; flex-direction:column; gap:0.6rem;">
+        <h2>You're in!</h2>
+        <p class="muted">See your nickname on the host screen. Waiting for the host to start...</p>
+      </div>
+
+      <!-- Active Question -->
+      <div id="p-question-wrap" class="hidden" style="display:flex; flex-direction:column; gap:0.6rem; height:100%; min-height:0;">
+        <div class="media-slot hidden" id="p-media-slot">
+          <img id="p-stage-image" alt="Quiz visual" />
+        </div>
+        <h2 class="question-text" id="p-question-text"></h2>
+        <div class="options-grid" id="p-options-grid"></div>
+        <div class="note-card hidden" id="p-note-card">
+          <div class="note-header">💡 Behind the Scenes</div>
+          <p class="note-text" id="p-note-text"></p>
+        </div>
+        <p id="p-status-msg" class="muted" style="font-weight:700; text-align:center;"></p>
+      </div>
+
+      <!-- Finished -->
+      <div id="p-finished" class="hidden" style="margin:auto; text-align:center; display:flex; flex-direction:column; gap:0.6rem;">
+        <h2>Quiz Complete!</h2>
+        <div class="pin-display" id="p-final-score">0 pts</div>
+        <p class="muted" id="p-final-rank">Thanks for playing!</p>
+      </div>
+    </main>
+
+    <footer class="bottom-bar">
+      <span class="muted small" id="p-q-counter">Lobby</span>
+      <button id="leave-btn" class="btn btn-ghost" style="padding:0.35rem 0.7rem; font-size:0.78rem;">Leave</button>
+    </footer>
+  </div>
+
+  <script type="module" src="player.js"></script>
+</body>
+</html>

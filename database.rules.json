@@ -1,0 +1,28 @@
+{
+  "rules": {
+    "quizzes": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "sessions": {
+      "$pin": {
+        ".read": true,
+        ".write": "auth != null",
+        "players": {
+          "$playerId": {
+            ".read": true,
+            ".write": true
+          }
+        },
+        "answers": {
+          "$qIndex": {
+            "$playerId": {
+              ".read": true,
+              ".write": true
+            }
+          }
+        }
+      }
+    }
+  }
+}
