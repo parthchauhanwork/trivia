@@ -24,10 +24,10 @@ const AVATARS = [
 ];
 
 const KAHOO_SYMBOLS = [
-  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><polygon points="50,12 90,88 10,88"/></svg>`,
-  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><polygon points="50,8 92,50 50,92 8,50"/></svg>`,
-  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="40"/></svg>`,
-  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><rect x="14" y="14" width="72" height="72" rx="10"/></svg>`
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="#ffffff" aria-hidden="true"><polygon points="50,12 90,88 10,88"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="#ffffff" aria-hidden="true"><polygon points="50,8 92,50 50,92 8,50"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="#ffffff" aria-hidden="true"><circle cx="50" cy="50" r="40"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="#ffffff" aria-hidden="true"><rect x="14" y="14" width="72" height="72" rx="10"/></svg>`
 ];
 
 function renderAvatarHTML(avatarId, size = 32) {
@@ -171,9 +171,11 @@ function listenToSession(pin) {
     const imgEl = document.getElementById("p-stage-image");
     const imgSrc = showOnPlayer ? (isRevealed && q.revealImage ? q.revealImage : q.questionImage) : "";
     if (imgSrc) {
+      imgEl.onerror = () => { imgSlot.classList.add("hidden"); };
       imgEl.src = imgSrc;
       imgSlot.classList.remove("hidden");
     } else {
+      imgEl.removeAttribute("src");
       imgSlot.classList.add("hidden");
     }
 

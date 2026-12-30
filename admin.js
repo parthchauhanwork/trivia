@@ -83,10 +83,10 @@ const BUILTIN_QUIZ = {
 
 
 const HOST_SYMBOLS = [
-  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><polygon points="50,12 90,88 10,88"/></svg>`,
-  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><polygon points="50,8 92,50 50,92 8,50"/></svg>`,
-  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="40"/></svg>`,
-  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><rect x="14" y="14" width="72" height="72" rx="10"/></svg>`
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="#ffffff" aria-hidden="true"><polygon points="50,12 90,88 10,88"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="#ffffff" aria-hidden="true"><polygon points="50,8 92,50 50,92 8,50"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="#ffffff" aria-hidden="true"><circle cx="50" cy="50" r="40"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="#ffffff" aria-hidden="true"><rect x="14" y="14" width="72" height="72" rx="10"/></svg>`
 ];
 
 const STORAGE_STAGE_SCALE_KEY = "bharat_iq_stage_scale";
@@ -622,12 +622,10 @@ function listenAsHost(pin) {
       pList.appendChild(chip);
     });
 
-    const autoRevealEnabled = s.autoReveal !== false && settings.autoReveal;
     const revealKey = `${pin}_${idx}`;
     if (
       s.status === "question" &&
-      autoRevealEnabled &&
-      players.length > 0 &&
+      players.length >= 1 &&
       answeredCount >= players.length &&
       autoRevealTriggeredForKey !== revealKey
     ) {
@@ -721,9 +719,15 @@ function listenAsHost(pin) {
 
     const mediaSlot = document.getElementById("host-media-slot");
     const imgEl = document.getElementById("host-stage-image");
-    const imgSrc = settings.showImages ? (isRevealed && q.revealImage ? q.revealImage : q.questionImage) : "";
-    if (imgSrc) { imgEl.src = imgSrc; mediaSlot.classList.remove("hidden"); }
-    else mediaSlot.classList.add("hidden");
+    const imgSrc = isRevealed && q.revealImage ? q.revealImage : q.questionImage;
+    if (imgSrc) {
+      imgEl.onerror = () => { mediaSlot.classList.add("hidden"); };
+      imgEl.src = imgSrc;
+      mediaSlot.classList.remove("hidden");
+    } else {
+      imgEl.removeAttribute("src");
+      mediaSlot.classList.add("hidden");
+    }
 
     const grid = document.getElementById("host-options-grid");
     grid.innerHTML = "";
@@ -798,6 +802,10 @@ function startHostTimer(durationSec, startedAt) {
     pill.textContent = `${rem}s`;
     fill.style.width = `${pct}%`;
     fill.classList.toggle("urgent", rem <= 5);
+    if (rem <= 0 && activeSessionPin) {
+      clearHostTimer();
+      update(ref(db, `sessions/${activeSessionPin}`), { status: "reveal" }).catch(() => {});
+    }
   };
   tick();
   hostTimerInterval = setInterval(tick, 250);
