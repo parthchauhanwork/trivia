@@ -807,3 +807,19 @@ if (qrPuller && qrWrap) {
     qrPuller.releasePointerCapture(e.pointerId);
   });
 }
+
+const AVATARS = [
+  { emoji: "🦊", bg: "#ffedd5" }, { emoji: "🐼", bg: "#e2e8f0" },
+  { emoji: "🦁", bg: "#fef3c7" }, { emoji: "🐸", bg: "#dcfce7" },
+  { emoji: "🐨", bg: "#e5e7eb" }, { emoji: "🐯", bg: "#ffedd5" },
+  { emoji: "🦉", bg: "#ede9fe" }, { emoji: "🐧", bg: "#dbeafe" },
+  { emoji: "🐙", bg: "#fce7f3" }, { emoji: "🦄", bg: "#f3e8ff" },
+  { emoji: "🐢", bg: "#d1fae5" }, { emoji: "🐝", bg: "#fef9c3" },
+  { emoji: "🐻", bg: "#fde68a" }, { emoji: "🐰", bg: "#ffe4e6" },
+  { emoji: "🦋", bg: "#e0f2fe" }, { emoji: "🐬", bg: "#cffafe" }
+];
+
+function renderAvatarHTML(avatarId, size = 34) {
+  const av = AVATARS[(Number(avatarId) || 0) % AVATARS.length];
+  return `<span class="avatar-badge" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.6)}px;background:${av.bg}">${av.emoji}</span>`;
+}
