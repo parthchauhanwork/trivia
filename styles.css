@@ -296,7 +296,7 @@ textarea { resize: vertical; min-height: 68px; }
 }
 
 @media (max-width: 540px) {
-  #p-options-grid.ergonomic-pad { grid-template-columns: 1fr; }
+  #p-options-grid.ergonomic-pad { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .option-key {
@@ -547,28 +547,69 @@ textarea { resize: vertical; min-height: 68px; }
 }
 .toggle-row input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; }
 
-/* Host-only lobby caricature entrance */
-.host-pop {
-  animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+/* Auto-fill + stretchable host question stage */
+.stage-resize-wrap {
+  --stage-scale: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 0.85rem;
+  padding: 0.45rem 0.65rem 2.2rem;
+  border-radius: 14px;
+  overflow-y: auto;
 }
 
-/* Host-only animated leaderboard rows after each question */
-.lb-row.lb-animate {
-  opacity: 0;
-  transform: translateX(-18px);
-  animation: lbSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.stage-resize-wrap .question-text {
+  font-size: calc(clamp(1.35rem, 2.8vw, 2.25rem) * var(--stage-scale));
+  line-height: 1.25;
 }
 
-@keyframes lbSlideIn {
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+.stage-resize-wrap .options-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-auto-rows: minmax(76px, 1fr);
+  gap: 0.8rem;
 }
 
-/* Strip animations on player devices for snappy mobile response */
-#play-view .option-btn,
-#play-view .timer-fill {
-  transition: none !important;
-  animation: none !important;
+.stage-resize-wrap .option-btn {
+  height: 100%;
+  font-size: calc(clamp(1.05rem, 1.9vw, 1.45rem) * var(--stage-scale));
+  padding: 1rem 1.15rem;
+}
+
+.stage-resize-wrap .shape-icon {
+  width: calc(28px * var(--stage-scale));
+  height: calc(28px * var(--stage-scale));
+  flex-shrink: 0;
+}
+
+.stage-puller {
+  position: sticky;
+  align-self: flex-end;
+  bottom: 4px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  cursor: nwse-resize;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  user-select: none;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.host-shape-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

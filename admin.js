@@ -81,6 +81,46 @@ const BUILTIN_QUIZ = {
   ]
 };
 
+
+const HOST_SYMBOLS = [
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><polygon points="50,12 90,88 10,88"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><polygon points="50,8 92,50 50,92 8,50"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="40"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><rect x="14" y="14" width="72" height="72" rx="10"/></svg>`
+];
+
+const STORAGE_STAGE_SCALE_KEY = "bharat_iq_stage_scale";
+const stageWrap = document.getElementById("stage-resize-wrap");
+const stagePuller = document.getElementById("stage-puller");
+let stageScale = 1;
+try {
+  const savedScale = Number(localStorage.getItem(STORAGE_STAGE_SCALE_KEY));
+  if (savedScale >= 0.8 && savedScale <= 1.8) stageScale = savedScale;
+} catch (_) {}
+if (stageWrap) stageWrap.style.setProperty("--stage-scale", stageScale.toFixed(3));
+
+let draggingStage = false, sStartX = 0, sStartY = 0, sStartScale = 1;
+if (stagePuller && stageWrap) {
+  stagePuller.addEventListener("pointerdown", (e) => {
+    draggingStage = true;
+    sStartX = e.clientX;
+    sStartY = e.clientY;
+    sStartScale = stageScale;
+    stagePuller.setPointerCapture(e.pointerId);
+  });
+  stagePuller.addEventListener("pointermove", (e) => {
+    if (!draggingStage) return;
+    const delta = Math.max(e.clientX - sStartX, e.clientY - sStartY);
+    stageScale = Math.max(0.8, Math.min(1.8, sStartScale + delta / 220));
+    stageWrap.style.setProperty("--stage-scale", stageScale.toFixed(3));
+    localStorage.setItem(STORAGE_STAGE_SCALE_KEY, stageScale.toFixed(3));
+  });
+  stagePuller.addEventListener("pointerup", (e) => {
+    draggingStage = false;
+    stagePuller.releasePointerCapture(e.pointerId);
+  });
+}
+
 const authView = document.getElementById("auth-view");
 const dashboardView = document.getElementById("dashboard-view");
 const hostView = document.getElementById("host-view");
@@ -693,7 +733,7 @@ function listenAsHost(pin) {
       const div = document.createElement("div");
       div.className = "option-btn";
       if (isRevealed && val === String(q.correct).toLowerCase()) div.classList.add("correct");
-      div.innerHTML = `<span class="option-key">${q.type === "truefalse" ? opt[0] : i + 1}</span><span>${opt}</span>`;
+      div.innerHTML = `<span class="option-key">${HOST_SYMBOLS[i % 4]}</span><span>${opt}</span>`;
       grid.appendChild(div);
     });
 

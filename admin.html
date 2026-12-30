@@ -177,23 +177,26 @@
       </div>
 
       <!-- Active Question / Reveal + Animated Top 5 Leaderboard -->
-      <div id="host-question-area" class="hidden" style="display:flex; flex-direction:column; gap:0.6rem; height:100%; min-height:0; overflow-y:auto;">
+      <div id="host-question-area" class="hidden" style="display:flex; flex-direction:column; gap:0.6rem; height:100%; min-height:0;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <span class="pill" id="host-q-counter">Q1</span>
           <span class="pill" id="host-timer-pill">--s</span>
         </div>
-        <div class="media-slot hidden" id="host-media-slot">
-          <img id="host-stage-image" alt="Question visual" />
-        </div>
-        <h2 class="question-text" id="host-question-text"></h2>
-        <div class="options-grid" id="host-options-grid"></div>
-        <div id="host-reveal-top5-wrap" class="hidden" style="margin-top:0.35rem;">
-          <h3 style="margin-bottom:0.4rem; font-size:0.95rem;">📊 Live Top 5 Standings</h3>
-          <div id="host-reveal-top5" class="leaderboard"></div>
-        </div>
-        <div class="note-card hidden" id="host-note-card">
-          <div class="note-header">💡 Behind the Scenes</div>
-          <p class="note-text" id="host-note-text"></p>
+        <div class="stage-resize-wrap" id="stage-resize-wrap">
+          <div class="media-slot hidden" id="host-media-slot">
+            <img id="host-stage-image" alt="Question visual" />
+          </div>
+          <h2 class="question-text" id="host-question-text"></h2>
+          <div class="options-grid" id="host-options-grid"></div>
+          <div id="host-reveal-top5-wrap" class="hidden" style="margin-top:0.35rem;">
+            <h3 style="margin-bottom:0.4rem; font-size:0.95rem;">📊 Live Top 5 Standings</h3>
+            <div id="host-reveal-top5" class="leaderboard"></div>
+          </div>
+          <div class="note-card hidden" id="host-note-card">
+            <div class="note-header">💡 Behind the Scenes</div>
+            <p class="note-text" id="host-note-text"></p>
+          </div>
+          <div class="stage-puller" id="stage-puller" title="Drag to stretch question & options (applies to all questions)">↘</div>
         </div>
       </div>
 
