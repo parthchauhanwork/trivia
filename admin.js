@@ -42,9 +42,7 @@ const STORAGE_SETTINGS_KEY = "bharat_iq_host_settings";
 
 const DEFAULT_SETTINGS = {
   theme: "midnight",
-  autoReveal: true,
-  speedScoring: true,
-  showImages: true
+  showOnPlayer: false
 };
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -104,9 +102,7 @@ let editingQuestions = [];
 function applySettingsToUI() {
   document.body.dataset.theme = settings.theme || "midnight";
   document.getElementById("admin-theme-select").value = settings.theme || "midnight";
-  document.getElementById("setting-auto-reveal").checked = !!settings.autoReveal;
-  document.getElementById("setting-speed-scoring").checked = !!settings.speedScoring;
-  document.getElementById("setting-show-images").checked = !!settings.showImages;
+  document.getElementById("setting-show-on-player").checked = !!settings.showOnPlayer;
 }
 applySettingsToUI();
 
@@ -149,9 +145,7 @@ settingsModal.addEventListener("click", (e) => {
 document.getElementById("save-settings-btn").addEventListener("click", async () => {
   settings = {
     theme: document.getElementById("admin-theme-select").value,
-    autoReveal: document.getElementById("setting-auto-reveal").checked,
-    speedScoring: document.getElementById("setting-speed-scoring").checked,
-    showImages: document.getElementById("setting-show-images").checked
+    showOnPlayer: document.getElementById("setting-show-on-player").checked
   };
   localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
   applySettingsToUI();
@@ -159,8 +153,7 @@ document.getElementById("save-settings-btn").addEventListener("click", async () 
   if (activeSessionPin) {
     await update(ref(db, `sessions/${activeSessionPin}`), {
       theme: settings.theme,
-      speedScoring: settings.speedScoring,
-      autoReveal: settings.autoReveal
+      showOnPlayer: settings.showOnPlayer
     });
   }
   closeSettings();
@@ -344,10 +337,15 @@ async function loadQuizLibrary() {
 
     if (quiz.id !== BUILTIN_QUIZ.id) {
       const delBtn = document.createElement("button");
-      delBtn.className = "btn btn-ghost btn-sm";
-      delBtn.textContent = "Delete";
+      delBtn.className = "btn btn-danger btn-sm";
+      delBtn.textContent = "Delete Quiz";
       delBtn.onclick = async () => {
+        if (!confirm(`Delete "${quiz.title}" from your library?`)) return;
         await remove(ref(db, `quizzes/${quiz.id}`));
+        if (editingQuizId === quiz.id) {
+          editingQuizId = null;
+          editorConsole.classList.add("hidden");
+        }
         loadQuizLibrary();
       };
       btnRow.appendChild(delBtn);
@@ -513,8 +511,7 @@ async function startHostSession(quiz) {
     status: "lobby",
     currentIndex: 0,
     questionStartedAt: null,
-    speedScoring: settings.speedScoring,
-    autoReveal: settings.autoReveal,
+    showOnPlayer: !!settings.showOnPlayer,
     questions: quiz.questions,
     createdAt: Date.now()
   };
@@ -792,6 +789,8 @@ document.getElementById("host-end-btn").addEventListener("click", () => {
   update(ref(db, `sessions/${activeSessionPin}`), { status: "finished" });
 });
 document.getElementById("host-back-studio-btn").addEventListener("click", () => {
+  lofiEngine.setMode("off");
+  if (hostMusicSelect) hostMusicSelect.value = "off";
   clearHostTimer();
   if (hostUnsub) { hostUnsub(); hostUnsub = null; }
   document.body.classList.remove("locked-view");
@@ -799,3 +798,113 @@ document.getElementById("host-back-studio-btn").addEventListener("click", () => 
   dashboardView.classList.remove("hidden");
   checkResumableSession();
 });
+
+
+// Web Audio API Lo-Fi Music Engine (zero external MP3 dependencies)
+const lofiEngine = (() => {
+  let ctx = null;
+  let timer = null;
+  let mode = "off";
+  let step = 0;
+
+  const chords = {
+    chill: [
+      [261.63, 311.13, 392.00, 466.16], // Cm7
+      [207.65, 261.63, 311.13, 392.00], // Abmaj7
+      [155.56, 196.00, 233.08, 311.13], // Ebmaj7
+      [196.00, 233.08, 293.66, 392.00]  // Gm7
+    ],
+    rainy: [
+      [220.00, 261.63, 329.63, 392.00], // Am7
+      [174.61, 220.00, 261.63, 349.23], // Fmaj7
+      [130.81, 196.00, 246.94, 329.63], // Cmaj7
+      [196.00, 246.94, 293.66, 349.23]  // G7
+    ],
+    pulse: [
+      [146.83, 220.00, 261.63, 329.63], // Dm9
+      [196.00, 246.94, 293.66, 392.00], // G6
+      [130.81, 196.00, 261.63, 329.63], // Cmaj7
+      [164.81, 246.94, 329.63, 392.00]  // Em7
+    ]
+  };
+
+  function ensureCtx() {
+    if (!ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) ctx = new AudioCtx();
+    }
+    if (ctx && ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+  }
+
+  function playNote(freq, duration, gainPeak, type = "triangle", when = 0) {
+    if (!ctx) return;
+    const now = ctx.currentTime + when;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(mode === "pulse" ? 1350 : 820, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.05);
+  }
+
+  function tick() {
+    if (mode === "off" || !ctx) return;
+    const prog = chords[mode] || chords.chill;
+    const chord = prog[Math.floor(step / 4) % prog.length];
+    const beat = step % 4;
+
+    // Warm bass on beat 0 & 2
+    if (beat === 0 || beat === 2) {
+      playNote(chord[0] * 0.5, 0.75, 0.055, "sine", 0);
+    }
+    // Soft chord pad
+    chord.forEach((f, idx) => {
+      playNote(f, 0.85, mode === "pulse" ? 0.022 : 0.018, idx % 2 === 0 ? "triangle" : "sine", beat * 0.03);
+    });
+    // Gentle lo-fi pluck
+    if (beat === 1 || beat === 3) {
+      const pluckFreq = chord[(step + 2) % chord.length] * (mode === "pulse" ? 2 : 1);
+      playNote(pluckFreq, 0.25, 0.02, "sine", 0.05);
+    }
+    step++;
+  }
+
+  function setMode(nextMode) {
+    mode = nextMode || "off";
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    if (mode === "off") return;
+    ensureCtx();
+    step = 0;
+    tick();
+    const intervalMs = mode === "pulse" ? 460 : mode === "rainy" ? 680 : 580;
+    timer = setInterval(tick, intervalMs);
+  }
+
+  return { setMode };
+})();
+
+const hostMusicSelect = document.getElementById("host-music-select");
+if (hostMusicSelect) {
+  hostMusicSelect.addEventListener("change", () => {
+    lofiEngine.setMode(hostMusicSelect.value);
+  });
+}

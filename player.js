@@ -86,11 +86,10 @@ document.getElementById("join-btn").addEventListener("click", async () => {
     joinedAt: Date.now()
   });
 
-  const nameLabel = document.getElementById("player-name-label");
-  nameLabel.innerHTML = `${renderAvatarHTML(avatarId, 28)} <span>${name}</span>`;
-  nameLabel.style.display = "inline-flex";
-  nameLabel.style.alignItems = "center";
-  nameLabel.style.gap = "0.45rem";
+  document.getElementById("player-name-label").innerHTML = `${renderAvatarHTML(avatarId, 28)} <span>${name}</span>`;
+  document.getElementById("player-name-label").style.display = "inline-flex";
+  document.getElementById("player-name-label").style.alignItems = "center";
+  document.getElementById("player-name-label").style.gap = "0.45rem";
   document.getElementById("session-pin-label").textContent = `PIN: ${pin}`;
   joinView.classList.add("hidden");
   playView.classList.remove("hidden");
@@ -103,8 +102,9 @@ document.getElementById("leave-btn").addEventListener("click", () => {
   window.location.href = window.location.pathname;
 });
 
-function computeKahootPoints(q, startedAt) {
+function computeKahootPoints(q, startedAt, speedScoring = true) {
   const baseMax = q.points === "double" ? 2000 : 1000;
+  if (!speedScoring) return q.points === "double" ? 1000 : 500;
   const durationMs = Math.max(1000, Number(q.time || 20) * 1000);
   const elapsedMs = Math.max(0, Date.now() - (startedAt || Date.now()));
   const ratio = Math.max(0, Math.min(1, 1 - elapsedMs / durationMs));
@@ -158,10 +158,7 @@ function listenToSession(pin) {
 
     const isRevealed = s.status === "reveal";
     const showOnPlayer = s.showOnPlayer === true;
-
     document.getElementById("p-q-counter").textContent = `Question ${idx + 1} of ${qList.length}`;
-
-    // Respect host toggle: hide question text & image when playing on a big screen
     const qTextEl = document.getElementById("p-question-text");
     qTextEl.textContent = q.question;
     qTextEl.classList.toggle("hidden", !showOnPlayer);
@@ -216,15 +213,13 @@ function listenToSession(pin) {
         else if (myAns && myAns.choice === val) btn.classList.add("wrong");
       }
 
-      btn.innerHTML = showOnPlayer
-        ? `${KAHOO_SYMBOLS[i % 4]}<span>${opt}</span>`
-        : `${KAHOO_SYMBOLS[i % 4]}`;
+      btn.innerHTML = showOnPlayer ? `${KAHOO_SYMBOLS[i % 4]}<span>${opt}</span>` : `${KAHOO_SYMBOLS[i % 4]}`;
 
       btn.addEventListener("click", async () => {
         if (answeredForQ.has(idx) || isRevealed || myAns) return;
         answeredForQ.add(idx);
         const correct = val === String(q.correct).toLowerCase();
-        const gained = correct ? computeKahootPoints(q, startedAt) : 0;
+        const gained = correct ? computeKahootPoints(q, startedAt, s.speedScoring !== false) : 0;
 
         await set(ref(db, `sessions/${pin}/answers/${idx}/${playerId}`), {
           choice: val,
@@ -254,7 +249,7 @@ function listenToSession(pin) {
         noteCard.classList.add("hidden");
       }
       if (!myAns) statusMsg.textContent = "Time's up — no answer submitted.";
-      else statusMsg.textContent = myAns.correct ? `Correct! +${myAns.pointsEarned || 0} pts` : "Not quite — check the host screen.";
+      else statusMsg.textContent = myAns.correct ? `Correct! +${myAns.pointsEarned || 0} pts` : "Not quite — check the highlight.";
     } else {
       noteCard.classList.add("hidden");
       statusMsg.textContent = myAns ? "Answer locked in. Waiting for others..." : "";

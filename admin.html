@@ -144,6 +144,12 @@
       <div class="hud">
         <div class="pill" id="host-pin-pill">PIN: ------</div>
         <div class="pill" id="host-player-count">0/0 answered</div>
+        <select id="host-music-select" title="Lo-Fi Host Music" aria-label="Lo-Fi Host Music" style="width:auto; padding:0.35rem 0.6rem; font-size:0.82rem; border-radius:999px;">
+          <option value="off">🎵 Lo-Fi: Off</option>
+          <option value="chill">🎵 Chill Rhodes</option>
+          <option value="rainy">🌧️ Rainy Study</option>
+          <option value="pulse">⚡ Arcade Pulse</option>
+        </select>
         <button id="host-settings-btn" class="icon-btn" title="Settings" aria-label="Settings">⚙️</button>
         <button id="host-back-studio-btn" class="btn btn-ghost btn-sm">← Studio (Keep Live)</button>
       </div>
@@ -170,8 +176,8 @@
         </div>
       </div>
 
-      <!-- Active Question / Reveal -->
-      <div id="host-question-area" class="hidden" style="display:flex; flex-direction:column; gap:0.6rem; height:100%; min-height:0;">
+      <!-- Active Question / Reveal + Animated Top 5 Leaderboard -->
+      <div id="host-question-area" class="hidden" style="display:flex; flex-direction:column; gap:0.6rem; height:100%; min-height:0; overflow-y:auto;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <span class="pill" id="host-q-counter">Q1</span>
           <span class="pill" id="host-timer-pill">--s</span>
@@ -181,7 +187,10 @@
         </div>
         <h2 class="question-text" id="host-question-text"></h2>
         <div class="options-grid" id="host-options-grid"></div>
-        <div id="host-reveal-top5" class="leaderboard hidden"></div>
+        <div id="host-reveal-top5-wrap" class="hidden" style="margin-top:0.35rem;">
+          <h3 style="margin-bottom:0.4rem; font-size:0.95rem;">📊 Live Top 5 Standings</h3>
+          <div id="host-reveal-top5" class="leaderboard"></div>
+        </div>
         <div class="note-card hidden" id="host-note-card">
           <div class="note-header">💡 Behind the Scenes</div>
           <p class="note-text" id="host-note-text"></p>
@@ -207,7 +216,7 @@
     </footer>
   </div>
 
-  <!-- SETTINGS MODAL -->
+  <!-- SETTINGS MODAL (Single toggle for participant screen question/options) -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-head">
@@ -227,26 +236,10 @@
 
       <div class="toggle-row">
         <div>
-          <strong>Auto-Reveal When All Answered</strong>
-          <p class="muted small">Automatically reveal answer &amp; scores like Kahoot once every player submits.</p>
+          <strong>Show Question &amp; Options on Player Devices</strong>
+          <p class="muted small">Turn OFF when using a projector so participants only see the big colored answer symbols.</p>
         </div>
-        <input id="setting-auto-reveal" type="checkbox" checked />
-      </div>
-
-      <div class="toggle-row">
-        <div>
-          <strong>Speed-Based Kahoot Scoring</strong>
-          <p class="muted small">Up to 1,000 pts (2,000 on Double) based on response speed.</p>
-        </div>
-        <input id="setting-speed-scoring" type="checkbox" checked />
-      </div>
-
-      <div class="toggle-row">
-        <div>
-          <strong>Show Question &amp; Reveal Images</strong>
-          <p class="muted small">Display media slots on host and player stages when URLs are set.</p>
-        </div>
-        <input id="setting-show-images" type="checkbox" checked />
+        <input id="setting-show-on-player" type="checkbox" />
       </div>
 
       <button id="save-settings-btn" class="btn btn-primary">Save Settings</button>
