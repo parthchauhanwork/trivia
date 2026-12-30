@@ -12,6 +12,29 @@ import { firebaseConfig } from "./firebase-config.js";
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
+const AVATARS = [
+  { emoji: "🦊", bg: "#ffedd5" }, { emoji: "🐼", bg: "#e2e8f0" },
+  { emoji: "🦁", bg: "#fef3c7" }, { emoji: "🐸", bg: "#dcfce7" },
+  { emoji: "🐨", bg: "#e5e7eb" }, { emoji: "🐯", bg: "#ffedd5" },
+  { emoji: "🦉", bg: "#ede9fe" }, { emoji: "🐧", bg: "#dbeafe" },
+  { emoji: "🐙", bg: "#fce7f3" }, { emoji: "🦄", bg: "#f3e8ff" },
+  { emoji: "🐢", bg: "#d1fae5" }, { emoji: "🐝", bg: "#fef9c3" },
+  { emoji: "🐻", bg: "#fde68a" }, { emoji: "🐰", bg: "#ffe4e6" },
+  { emoji: "🦋", bg: "#e0f2fe" }, { emoji: "🐬", bg: "#cffafe" }
+];
+
+const KAHOO_SYMBOLS = [
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><polygon points="50,12 90,88 10,88"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><polygon points="50,8 92,50 50,92 8,50"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="40"/></svg>`,
+  `<svg class="shape-icon" viewBox="0 0 100 100" fill="currentColor"><rect x="14" y="14" width="72" height="72" rx="10"/></svg>`
+];
+
+function renderAvatarHTML(avatarId, size = 32) {
+  const av = AVATARS[(Number(avatarId) || 0) % AVATARS.length];
+  return `<span class="avatar-badge" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.6)}px;background:${av.bg}">${av.emoji}</span>`;
+}
+
 const params = new URLSearchParams(window.location.search);
 const urlPin = params.get("pin");
 const pinInput = document.getElementById("pin-input");
@@ -20,8 +43,8 @@ if (urlPin) pinInput.value = urlPin.replace(/\D/g, "").slice(0, 6);
 let currentPin = null;
 let playerId = null;
 let playerName = "";
+let playerAvatarId = 0;
 let playerScore = 0;
-let currentQIndex = -1;
 let timerId = null;
 let answeredForQ = new Set();
 
@@ -45,17 +68,28 @@ document.getElementById("join-btn").addEventListener("click", async () => {
   const sessionSnap = await get(ref(db, `sessions/${pin}`));
   if (!sessionSnap.exists()) return showError("Session not found. Check the PIN.");
 
+  const existing = sessionSnap.val().players ? Object.values(sessionSnap.val().players) : [];
+  const used = new Set(existing.map(p => p.avatarId));
+  let avatarId = 0;
+  while (used.has(avatarId) && avatarId < AVATARS.length) avatarId++;
+  if (avatarId >= AVATARS.length) avatarId = existing.length % AVATARS.length;
+
   currentPin = pin;
   playerName = name;
+  playerAvatarId = avatarId;
   playerId = `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
   await set(ref(db, `sessions/${pin}/players/${playerId}`), {
     name,
     score: 0,
+    avatarId,
     joinedAt: Date.now()
   });
 
-  document.getElementById("player-name-label").textContent = name;
+  document.getElementById("player-name-label").innerHTML = `${renderAvatarHTML(avatarId, 28)} <span>${name}</span>`;
+  document.getElementById("player-name-label").style.display = "inline-flex";
+  document.getElementById("player-name-label").style.alignItems = "center";
+  document.getElementById("player-name-label").style.gap = "0.45rem";
   document.getElementById("session-pin-label").textContent = `PIN: ${pin}`;
   joinView.classList.add("hidden");
   playView.classList.remove("hidden");
@@ -74,7 +108,6 @@ function computeKahootPoints(q, startedAt, speedScoring = true) {
   const durationMs = Math.max(1000, Number(q.time || 20) * 1000);
   const elapsedMs = Math.max(0, Date.now() - (startedAt || Date.now()));
   const ratio = Math.max(0, Math.min(1, 1 - elapsedMs / durationMs));
-  // Kahoot-style floor (50% for any on-time answer + 50% speed bonus)
   return Math.round(baseMax * (0.5 + 0.5 * ratio));
 }
 
@@ -108,6 +141,7 @@ function listenToSession(pin) {
       lobby.classList.add("hidden");
       qWrap.classList.add("hidden");
       fin.classList.remove("hidden");
+      document.getElementById("p-final-avatar").innerHTML = renderAvatarHTML(playerAvatarId, 68);
       document.getElementById("p-final-score").textContent = `${playerScore} pts`;
       document.getElementById("p-final-rank").textContent = "Great game!";
       return;
@@ -159,6 +193,7 @@ function listenToSession(pin) {
 
     const grid = document.getElementById("p-options-grid");
     grid.innerHTML = "";
+    grid.classList.add("ergonomic-pad");
     const opts = q.type === "truefalse" ? ["True", "False"] : (q.options || []);
     const myAns = s.answers && s.answers[idx] ? s.answers[idx][playerId] : null;
 
@@ -175,12 +210,7 @@ function listenToSession(pin) {
         else if (myAns && myAns.choice === val) btn.classList.add("wrong");
       }
 
-      const key = document.createElement("span");
-      key.className = "option-key";
-      key.textContent = q.type === "truefalse" ? opt[0] : String(i + 1);
-      const txt = document.createElement("span");
-      txt.textContent = opt;
-      btn.append(key, txt);
+      btn.innerHTML = `${KAHOO_SYMBOLS[i % 4]}<span>${opt}</span>`;
 
       btn.addEventListener("click", async () => {
         if (answeredForQ.has(idx) || isRevealed || myAns) return;
@@ -219,24 +249,7 @@ function listenToSession(pin) {
       else statusMsg.textContent = myAns.correct ? `Correct! +${myAns.pointsEarned || 0} pts` : "Not quite — check the highlight.";
     } else {
       noteCard.classList.add("hidden");
-      if (myAns) statusMsg.textContent = `Answer locked in. Waiting for others...`;
-      else statusMsg.textContent = "";
+      statusMsg.textContent = myAns ? "Answer locked in. Waiting for others..." : "";
     }
   });
-}
-
-const AVATARS = [
-  { emoji: "🦊", bg: "#ffedd5" }, { emoji: "🐼", bg: "#e2e8f0" },
-  { emoji: "🦁", bg: "#fef3c7" }, { emoji: "🐸", bg: "#dcfce7" },
-  { emoji: "🐨", bg: "#e5e7eb" }, { emoji: "🐯", bg: "#ffedd5" },
-  { emoji: "🦉", bg: "#ede9fe" }, { emoji: "🐧", bg: "#dbeafe" },
-  { emoji: "🐙", bg: "#fce7f3" }, { emoji: "🦄", bg: "#f3e8ff" },
-  { emoji: "🐢", bg: "#d1fae5" }, { emoji: "🐝", bg: "#fef9c3" },
-  { emoji: "🐻", bg: "#fde68a" }, { emoji: "🐰", bg: "#ffe4e6" },
-  { emoji: "🦋", bg: "#e0f2fe" }, { emoji: "🐬", bg: "#cffafe" }
-];
-
-function renderAvatarHTML(avatarId, size = 34) {
-  const av = AVATARS[(Number(avatarId) || 0) % AVATARS.length];
-  return `<span class="avatar-badge" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.6)}px;background:${av.bg}">${av.emoji}</span>`;
 }

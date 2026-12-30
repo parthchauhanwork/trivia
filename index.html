@@ -59,15 +59,15 @@
 
       <div id="p-lobby" style="margin:auto; text-align:center; display:flex; flex-direction:column; gap:0.6rem;">
         <h2>You're in!</h2>
-        <p class="muted">See your nickname on the host screen. Waiting for the host to start...</p>
+        <p class="muted">See your caricature on the host screen. Waiting for the host to start...</p>
       </div>
 
-      <div id="p-question-wrap" class="hidden" style="display:flex; flex-direction:column; gap:0.6rem; height:100%; min-height:0;">
+      <div id="p-question-wrap" class="hidden">
         <div class="media-slot hidden" id="p-media-slot">
           <img id="p-stage-image" alt="Quiz visual" />
         </div>
         <h2 class="question-text" id="p-question-text"></h2>
-        <div class="options-grid" id="p-options-grid"></div>
+        <div class="options-grid ergonomic-pad" id="p-options-grid"></div>
         <div class="note-card hidden" id="p-note-card">
           <div class="note-header">💡 Behind the Scenes</div>
           <p class="note-text" id="p-note-text"></p>
@@ -75,7 +75,8 @@
         <p id="p-status-msg" class="muted" style="font-weight:700; text-align:center;"></p>
       </div>
 
-      <div id="p-finished" class="hidden" style="margin:auto; text-align:center; display:flex; flex-direction:column; gap:0.6rem;">
+      <div id="p-finished" class="hidden" style="margin:auto; text-align:center; display:flex; flex-direction:column; gap:0.65rem; align-items:center;">
+        <div id="p-final-avatar"></div>
         <h2>Quiz Complete!</h2>
         <div class="pin-display" id="p-final-score">0 pts</div>
         <p class="muted" id="p-final-rank">Thanks for playing!</p>

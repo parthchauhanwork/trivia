@@ -21,6 +21,22 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
+const AVATARS = [
+  { emoji: "🦊", bg: "#ffedd5" }, { emoji: "🐼", bg: "#e2e8f0" },
+  { emoji: "🦁", bg: "#fef3c7" }, { emoji: "🐸", bg: "#dcfce7" },
+  { emoji: "🐨", bg: "#e5e7eb" }, { emoji: "🐯", bg: "#ffedd5" },
+  { emoji: "🦉", bg: "#ede9fe" }, { emoji: "🐧", bg: "#dbeafe" },
+  { emoji: "🐙", bg: "#fce7f3" }, { emoji: "🦄", bg: "#f3e8ff" },
+  { emoji: "🐢", bg: "#d1fae5" }, { emoji: "🐝", bg: "#fef9c3" },
+  { emoji: "🐻", bg: "#fde68a" }, { emoji: "🐰", bg: "#ffe4e6" },
+  { emoji: "🦋", bg: "#e0f2fe" }, { emoji: "🐬", bg: "#cffafe" }
+];
+
+function renderAvatarHTML(avatarId, size = 34) {
+  const av = AVATARS[(Number(avatarId) || 0) % AVATARS.length];
+  return `<span class="avatar-badge" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.6)}px;background:${av.bg}">${av.emoji}</span>`;
+}
+
 const STORAGE_SESSION_KEY = "bharat_iq_active_session_pin";
 const STORAGE_SETTINGS_KEY = "bharat_iq_host_settings";
 
@@ -78,6 +94,9 @@ let activeQIndex = 0;
 let hostUnsub = null;
 let hostTimerInterval = null;
 let autoRevealTriggeredForKey = null;
+let lastRevealRenderedKey = null;
+let podiumRenderedForSession = null;
+const prevScores = {};
 
 let editingQuizId = null;
 let editingQuestions = [];
@@ -90,6 +109,30 @@ function applySettingsToUI() {
   document.getElementById("setting-show-images").checked = !!settings.showImages;
 }
 applySettingsToUI();
+
+// Stretchable QR + PIN puller
+const qrWrap = document.getElementById("qr-resize-wrap");
+const qrPuller = document.getElementById("qr-puller");
+let draggingQR = false, startX = 0, startY = 0, startScale = 1, curScale = 1;
+if (qrPuller && qrWrap) {
+  qrPuller.addEventListener("pointerdown", (e) => {
+    draggingQR = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    startScale = curScale;
+    qrPuller.setPointerCapture(e.pointerId);
+  });
+  qrPuller.addEventListener("pointermove", (e) => {
+    if (!draggingQR) return;
+    const delta = Math.max(e.clientX - startX, e.clientY - startY);
+    curScale = Math.max(0.75, Math.min(2.2, startScale + delta / 180));
+    qrWrap.style.setProperty("--qr-scale", curScale.toFixed(3));
+  });
+  qrPuller.addEventListener("pointerup", (e) => {
+    draggingQR = false;
+    qrPuller.releasePointerCapture(e.pointerId);
+  });
+}
 
 // Settings modal controls
 const settingsModal = document.getElementById("settings-modal");
@@ -158,25 +201,17 @@ document.getElementById("login-btn").addEventListener("click", async () => {
 
 document.getElementById("logout-btn").addEventListener("click", () => signOut(auth));
 
-// Resumable active session banner
 async function checkResumableSession() {
   const banner = document.getElementById("active-session-banner");
-  if (!activeSessionPin) {
-    banner.classList.add("hidden");
-    return;
-  }
+  if (!activeSessionPin) return banner.classList.add("hidden");
   const snap = await get(ref(db, `sessions/${activeSessionPin}`));
   if (!snap.exists()) {
     localStorage.removeItem(STORAGE_SESSION_KEY);
     activeSessionPin = null;
-    banner.classList.add("hidden");
-    return;
+    return banner.classList.add("hidden");
   }
   const s = snap.val();
-  if (s.status === "ended") {
-    banner.classList.add("hidden");
-    return;
-  }
+  if (s.status === "ended") return banner.classList.add("hidden");
   document.getElementById("banner-session-title").textContent = `Live Session: ${s.quizTitle || "Quiz"}`;
   document.getElementById("banner-session-meta").textContent = `PIN: ${activeSessionPin} · Status: ${(s.status || "lobby").toUpperCase()} · Q${(s.currentIndex || 0) + 1}`;
   banner.classList.remove("hidden");
@@ -200,16 +235,11 @@ document.getElementById("discard-session-btn").addEventListener("click", async (
   document.getElementById("active-session-banner").classList.add("hidden");
 });
 
-// CSV Parser
 function parseCSV(text) {
   const rows = [];
-  let row = [];
-  let cur = "";
-  let inQuotes = false;
-
+  let row = [], cur = "", inQuotes = false;
   for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    const next = text[i + 1];
+    const ch = text[i], next = text[i + 1];
     if (inQuotes) {
       if (ch === '"' && next === '"') { cur += '"'; i++; }
       else if (ch === '"') inQuotes = false;
@@ -234,8 +264,7 @@ function parseCSV(text) {
   const idx = (name) => header.indexOf(name);
   return data.map(r => {
     const type = (r[idx("type")] || "multiple").trim().toLowerCase();
-    const qi = idx("questionImage");
-    const ri = idx("revealImage");
+    const qi = idx("questionImage"), ri = idx("revealImage");
     return {
       type,
       question: (r[idx("question")] || "").trim(),
@@ -252,16 +281,13 @@ function parseCSV(text) {
   });
 }
 
-// Save CSV quiz
 document.getElementById("save-quiz-btn").addEventListener("click", async () => {
   const title = document.getElementById("new-quiz-title").value.trim();
   const theme = document.getElementById("new-quiz-theme").value;
   const file = document.getElementById("new-quiz-csv").files[0];
   const status = document.getElementById("upload-status");
-
   if (!title) return (status.textContent = "Enter a quiz title first.");
   if (!file) return (status.textContent = "Select a CSV file.");
-
   const reader = new FileReader();
   reader.onload = async () => {
     const questions = parseCSV(reader.result);
@@ -276,20 +302,15 @@ document.getElementById("save-quiz-btn").addEventListener("click", async () => {
   reader.readAsText(file);
 });
 
-// Load Quiz Library with Edit button
-let cachedQuizzes = [];
 async function loadQuizLibrary() {
   const grid = document.getElementById("quiz-library-grid");
   grid.innerHTML = "";
-
   const snap = await get(ref(db, "quizzes"));
   const list = [BUILTIN_QUIZ];
   if (snap.exists()) {
     const val = snap.val();
     Object.keys(val).forEach(id => list.push({ id, ...val[id] }));
   }
-  cachedQuizzes = list;
-
   list.forEach(quiz => {
     const card = document.createElement("div");
     card.className = "card";
@@ -331,13 +352,11 @@ async function loadQuizLibrary() {
       };
       btnRow.appendChild(delBtn);
     }
-
     card.appendChild(btnRow);
     grid.appendChild(card);
   });
 }
 
-// Question & Image Editor Console
 const editorConsole = document.getElementById("editor-console");
 const editorList = document.getElementById("editor-questions-list");
 
@@ -358,34 +377,13 @@ document.getElementById("new-blank-quiz-btn").addEventListener("click", () => {
     id: null,
     title: "New Custom Quiz",
     theme: settings.theme || "midnight",
-    questions: [{
-      type: "multiple",
-      question: "",
-      options: ["", "", "", ""],
-      correct: "1",
-      time: 20,
-      points: "standard",
-      note: "",
-      questionImage: "",
-      revealImage: ""
-    }]
+    questions: [{ type: "multiple", question: "", options: ["", "", "", ""], correct: "1", time: 20, points: "standard", note: "", questionImage: "", revealImage: "" }]
   });
 });
 
 document.getElementById("editor-close-btn").addEventListener("click", () => editorConsole.classList.add("hidden"));
-
 document.getElementById("editor-add-q-btn").addEventListener("click", () => {
-  editingQuestions.push({
-    type: "multiple",
-    question: "",
-    options: ["", "", "", ""],
-    correct: "1",
-    time: 20,
-    points: "standard",
-    note: "",
-    questionImage: "",
-    revealImage: ""
-  });
+  editingQuestions.push({ type: "multiple", question: "", options: ["", "", "", ""], correct: "1", time: 20, points: "standard", note: "", questionImage: "", revealImage: "" });
   renderEditorQuestions();
 });
 
@@ -395,7 +393,6 @@ function renderEditorQuestions() {
     const card = document.createElement("div");
     card.className = "editor-q-card";
     const opts = q.options || ["", "", "", ""];
-
     card.innerHTML = `
       <div class="editor-q-head">
         <strong>Question ${idx + 1}</strong>
@@ -453,7 +450,7 @@ function renderEditorQuestions() {
         ${q.questionImage ? `<img class="editor-thumb" src="${escapeAttr(q.questionImage)}" alt="Q preview" />` : ""}
         ${q.revealImage ? `<img class="editor-thumb" src="${escapeAttr(q.revealImage)}" alt="R preview" />` : ""}
         <div style="flex:1;">
-          <label>Behind the Scenes Note (shown on reveal)</label>
+          <label>Behind the Scenes Note</label>
           <input value="${escapeAttr(q.note || "")}" data-field="note" data-idx="${idx}" />
         </div>
       </div>
@@ -462,26 +459,18 @@ function renderEditorQuestions() {
   });
 
   editorList.querySelectorAll("[data-del]").forEach(btn => {
-    btn.onclick = () => {
-      editingQuestions.splice(Number(btn.dataset.del), 1);
-      renderEditorQuestions();
-    };
+    btn.onclick = () => { editingQuestions.splice(Number(btn.dataset.del), 1); renderEditorQuestions(); };
   });
-
   editorList.querySelectorAll("[data-field]").forEach(el => {
-    const handler = () => {
-      const i = Number(el.dataset.idx);
-      const f = el.dataset.field;
+    el.addEventListener("change", () => {
+      const i = Number(el.dataset.idx), f = el.dataset.field;
       editingQuestions[i][f] = f === "time" ? Number(el.value || 20) : el.value;
       if (f === "type") renderEditorQuestions();
-    };
-    el.addEventListener("change", handler);
+    });
   });
-
   editorList.querySelectorAll("[data-opt]").forEach(el => {
     el.addEventListener("change", () => {
-      const i = Number(el.dataset.idx);
-      const oi = Number(el.dataset.opt);
+      const i = Number(el.dataset.idx), oi = Number(el.dataset.opt);
       editingQuestions[i].options = editingQuestions[i].options || ["", "", "", ""];
       editingQuestions[i].options[oi] = el.value;
     });
@@ -496,9 +485,8 @@ document.getElementById("editor-save-btn").addEventListener("click", async () =>
   const title = document.getElementById("editor-title").value.trim() || "Untitled Quiz";
   const theme = document.getElementById("editor-theme").value;
   const payload = { title, theme, questions: editingQuestions, updatedAt: Date.now() };
-  if (editingQuizId) {
-    await update(ref(db, `quizzes/${editingQuizId}`), payload);
-  } else {
+  if (editingQuizId) await update(ref(db, `quizzes/${editingQuizId}`), payload);
+  else {
     const newRef = push(ref(db, "quizzes"));
     payload.createdAt = Date.now();
     await set(newRef, payload);
@@ -508,13 +496,15 @@ document.getElementById("editor-save-btn").addEventListener("click", async () =>
   loadQuizLibrary();
 });
 
-// Start session
 async function startHostSession(quiz) {
   const pin = String(Math.floor(100000 + Math.random() * 900000));
   activeSessionPin = pin;
   activeQuiz = quiz;
   activeQIndex = 0;
   autoRevealTriggeredForKey = null;
+  lastRevealRenderedKey = null;
+  podiumRenderedForSession = null;
+  Object.keys(prevScores).forEach(k => delete prevScores[k]);
   localStorage.setItem(STORAGE_SESSION_KEY, pin);
 
   const sessionObj = {
@@ -555,6 +545,18 @@ function enterHostView(pin, sessionObj) {
   listenAsHost(pin);
 }
 
+function animateValue(el, start, end, duration = 650) {
+  if (start === end) { el.textContent = `${end} pts`; return; }
+  const t0 = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = `${Math.round(start + (end - start) * eased)} pts`;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function listenAsHost(pin) {
   if (hostUnsub) hostUnsub();
   const sRef = ref(db, `sessions/${pin}`);
@@ -579,11 +581,10 @@ function listenAsHost(pin) {
     players.forEach(p => {
       const chip = document.createElement("span");
       chip.className = "player-chip";
-      chip.textContent = p.name;
+      chip.innerHTML = `${renderAvatarHTML(p.avatarId, 28)}<span>${p.name}</span>`;
       pList.appendChild(chip);
     });
 
-    // Auto-reveal when everyone has answered (Kahoot-style)
     const autoRevealEnabled = s.autoReveal !== false && settings.autoReveal;
     const revealKey = `${pin}_${idx}`;
     if (
@@ -610,43 +611,59 @@ function listenAsHost(pin) {
 
     if (s.status === "lobby") {
       clearHostTimer();
-      lobby.classList.remove("hidden");
-      qArea.classList.add("hidden");
-      lbArea.classList.add("hidden");
-      prevBtn.classList.add("hidden");
-      revealBtn.classList.add("hidden");
-      nextBtn.classList.add("hidden");
+      lobby.classList.remove("hidden"); qArea.classList.add("hidden"); lbArea.classList.add("hidden");
+      prevBtn.classList.add("hidden"); revealBtn.classList.add("hidden"); nextBtn.classList.add("hidden");
       endBtn.classList.remove("hidden");
       return;
     }
 
     if (s.status === "finished") {
       clearHostTimer();
-      lobby.classList.add("hidden");
-      qArea.classList.add("hidden");
-      lbArea.classList.remove("hidden");
-      prevBtn.classList.add("hidden");
-      revealBtn.classList.add("hidden");
-      nextBtn.classList.add("hidden");
-      endBtn.classList.add("hidden");
+      lobby.classList.add("hidden"); qArea.classList.add("hidden"); lbArea.classList.remove("hidden");
+      prevBtn.classList.add("hidden"); revealBtn.classList.add("hidden"); nextBtn.classList.add("hidden"); endBtn.classList.add("hidden");
 
-      const lb = document.getElementById("host-leaderboard");
-      lb.innerHTML = "";
-      players
-        .sort((a, b) => (b.score || 0) - (a.score || 0))
-        .forEach((p, rIdx) => {
-          const row = document.createElement("div");
-          row.className = "lb-row";
-          row.innerHTML = `<span>#${rIdx + 1} ${p.name}</span><span>${p.score || 0} pts</span>`;
-          lb.appendChild(row);
-        });
+      const podiumKey = `${pin}_finished`;
+      if (podiumRenderedForSession !== podiumKey) {
+        podiumRenderedForSession = podiumKey;
+        const ranked = [...players].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 5);
+        const podiumOrder = [
+          { p: ranked[1], rank: 2 },
+          { p: ranked[0], rank: 1 },
+          { p: ranked[2], rank: 3 }
+        ].filter(x => x.p);
+        const mentions = ranked.slice(3, 5);
+
+        document.getElementById("host-leaderboard").innerHTML = `
+          <div class="podium-stage">
+            ${podiumOrder.map(({ p, rank }) => `
+              <div class="podium-slot rank-${rank}">
+                ${renderAvatarHTML(p.avatarId, rank === 1 ? 58 : 48)}
+                <strong style="text-align:center;">${p.name}</strong>
+                <div class="podium-block">
+                  <div style="font-size:1.5rem;">#${rank}</div>
+                  <div class="small">${p.score || 0} pts</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+          ${mentions.length ? `
+            <div class="podium-mentions">
+              ${mentions.map((p, i) => `
+                <div class="mention-chip">
+                  <span>⭐ #${i + 4}</span>
+                  ${renderAvatarHTML(p.avatarId, 28)}
+                  <span>${p.name}</span>
+                  <span class="muted small">${p.score || 0} pts</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        `;
+      }
       return;
     }
 
-    // Active question / reveal
-    lobby.classList.add("hidden");
-    lbArea.classList.add("hidden");
-    qArea.classList.remove("hidden");
+    lobby.classList.add("hidden"); lbArea.classList.add("hidden"); qArea.classList.remove("hidden");
 
     const qList = s.questions || [];
     const q = qList[idx];
@@ -656,7 +673,6 @@ function listenAsHost(pin) {
     document.getElementById("host-q-counter").textContent = `Q${idx + 1} of ${qList.length}`;
     document.getElementById("host-question-text").textContent = q.question;
 
-    // Timer bar
     const duration = Number(q.time || 20);
     if (isRevealed) {
       clearHostTimer();
@@ -669,12 +685,8 @@ function listenAsHost(pin) {
     const mediaSlot = document.getElementById("host-media-slot");
     const imgEl = document.getElementById("host-stage-image");
     const imgSrc = settings.showImages ? (isRevealed && q.revealImage ? q.revealImage : q.questionImage) : "";
-    if (imgSrc) {
-      imgEl.src = imgSrc;
-      mediaSlot.classList.remove("hidden");
-    } else {
-      mediaSlot.classList.add("hidden");
-    }
+    if (imgSrc) { imgEl.src = imgSrc; mediaSlot.classList.remove("hidden"); }
+    else mediaSlot.classList.add("hidden");
 
     const grid = document.getElementById("host-options-grid");
     grid.innerHTML = "";
@@ -688,13 +700,44 @@ function listenAsHost(pin) {
       grid.appendChild(div);
     });
 
+    const top5Box = document.getElementById("host-reveal-top5");
+    if (isRevealed) {
+      top5Box.classList.remove("hidden");
+      if (lastRevealRenderedKey !== revealKey) {
+        lastRevealRenderedKey = revealKey;
+        const top5 = [...players].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 5);
+        top5Box.innerHTML = "";
+        top5.forEach((p, rIdx) => {
+          const from = prevScores[p.id] ?? 0;
+          const to = p.score || 0;
+          const delta = to - from;
+          prevScores[p.id] = to;
+          const row = document.createElement("div");
+          row.className = "lb-row";
+          row.innerHTML = `
+            <div style="display:flex;align-items:center;gap:0.6rem;">
+              <span>#${rIdx + 1}</span>
+              ${renderAvatarHTML(p.avatarId, 34)}
+              <span>${p.name}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              ${delta > 0 ? `<span class="score-delta">+${delta}</span>` : ""}
+              <span class="score-val">${from} pts</span>
+            </div>
+          `;
+          top5Box.appendChild(row);
+          animateValue(row.querySelector(".score-val"), from, to, 650);
+        });
+      }
+    } else {
+      top5Box.classList.add("hidden");
+    }
+
     const noteCard = document.getElementById("host-note-card");
     if (isRevealed && q.note) {
       document.getElementById("host-note-text").textContent = q.note;
       noteCard.classList.remove("hidden");
-    } else {
-      noteCard.classList.add("hidden");
-    }
+    } else noteCard.classList.add("hidden");
 
     prevBtn.classList.toggle("hidden", idx === 0);
     revealBtn.classList.toggle("hidden", isRevealed);
@@ -704,10 +747,7 @@ function listenAsHost(pin) {
 }
 
 function clearHostTimer() {
-  if (hostTimerInterval) {
-    clearInterval(hostTimerInterval);
-    hostTimerInterval = null;
-  }
+  if (hostTimerInterval) { clearInterval(hostTimerInterval); hostTimerInterval = null; }
 }
 
 function startHostTimer(durationSec, startedAt) {
@@ -729,50 +769,28 @@ function startHostTimer(durationSec, startedAt) {
 document.getElementById("start-game-btn").addEventListener("click", () => {
   if (!activeSessionPin) return;
   autoRevealTriggeredForKey = null;
-  update(ref(db, `sessions/${activeSessionPin}`), {
-    status: "question",
-    currentIndex: 0,
-    questionStartedAt: Date.now()
-  });
+  update(ref(db, `sessions/${activeSessionPin}`), { status: "question", currentIndex: 0, questionStartedAt: Date.now() });
 });
-
 document.getElementById("host-prev-btn").addEventListener("click", () => {
   if (!activeSessionPin) return;
-  const prev = Math.max(0, activeQIndex - 1);
   autoRevealTriggeredForKey = null;
-  update(ref(db, `sessions/${activeSessionPin}`), {
-    status: "question",
-    currentIndex: prev,
-    questionStartedAt: Date.now()
-  });
+  update(ref(db, `sessions/${activeSessionPin}`), { status: "question", currentIndex: Math.max(0, activeQIndex - 1), questionStartedAt: Date.now() });
 });
-
 document.getElementById("host-reveal-btn").addEventListener("click", () => {
   if (!activeSessionPin) return;
   update(ref(db, `sessions/${activeSessionPin}`), { status: "reveal" });
 });
-
 document.getElementById("host-next-btn").addEventListener("click", () => {
   if (!activeSessionPin || !activeQuiz) return;
   const next = activeQIndex + 1;
   autoRevealTriggeredForKey = null;
-  if (next >= (activeQuiz.questions || []).length) {
-    update(ref(db, `sessions/${activeSessionPin}`), { status: "finished" });
-  } else {
-    update(ref(db, `sessions/${activeSessionPin}`), {
-      status: "question",
-      currentIndex: next,
-      questionStartedAt: Date.now()
-    });
-  }
+  if (next >= (activeQuiz.questions || []).length) update(ref(db, `sessions/${activeSessionPin}`), { status: "finished" });
+  else update(ref(db, `sessions/${activeSessionPin}`), { status: "question", currentIndex: next, questionStartedAt: Date.now() });
 });
-
 document.getElementById("host-end-btn").addEventListener("click", () => {
   if (!activeSessionPin) return;
   update(ref(db, `sessions/${activeSessionPin}`), { status: "finished" });
 });
-
-// Back to Studio while KEEPING the session alive
 document.getElementById("host-back-studio-btn").addEventListener("click", () => {
   clearHostTimer();
   if (hostUnsub) { hostUnsub(); hostUnsub = null; }
@@ -781,45 +799,3 @@ document.getElementById("host-back-studio-btn").addEventListener("click", () => 
   dashboardView.classList.remove("hidden");
   checkResumableSession();
 });
-
-const qrWrap = document.getElementById("qr-resize-wrap");
-const qrPuller = document.getElementById("qr-puller");
-let draggingQR = false, startX = 0, startY = 0, startScale = 1, curScale = 1;
-
-if (qrPuller && qrWrap) {
-  qrPuller.addEventListener("pointerdown", (e) => {
-    draggingQR = true;
-    startX = e.clientX;
-    startY = e.clientY;
-    startScale = curScale;
-    qrPuller.setPointerCapture(e.pointerId);
-  });
-
-  qrPuller.addEventListener("pointermove", (e) => {
-    if (!draggingQR) return;
-    const delta = Math.max(e.clientX - startX, e.clientY - startY);
-    curScale = Math.max(0.75, Math.min(2.2, startScale + delta / 180));
-    qrWrap.style.setProperty("--qr-scale", curScale.toFixed(3));
-  });
-
-  qrPuller.addEventListener("pointerup", (e) => {
-    draggingQR = false;
-    qrPuller.releasePointerCapture(e.pointerId);
-  });
-}
-
-const AVATARS = [
-  { emoji: "🦊", bg: "#ffedd5" }, { emoji: "🐼", bg: "#e2e8f0" },
-  { emoji: "🦁", bg: "#fef3c7" }, { emoji: "🐸", bg: "#dcfce7" },
-  { emoji: "🐨", bg: "#e5e7eb" }, { emoji: "🐯", bg: "#ffedd5" },
-  { emoji: "🦉", bg: "#ede9fe" }, { emoji: "🐧", bg: "#dbeafe" },
-  { emoji: "🐙", bg: "#fce7f3" }, { emoji: "🦄", bg: "#f3e8ff" },
-  { emoji: "🐢", bg: "#d1fae5" }, { emoji: "🐝", bg: "#fef9c3" },
-  { emoji: "🐻", bg: "#fde68a" }, { emoji: "🐰", bg: "#ffe4e6" },
-  { emoji: "🦋", bg: "#e0f2fe" }, { emoji: "🐬", bg: "#cffafe" }
-];
-
-function renderAvatarHTML(avatarId, size = 34) {
-  const av = AVATARS[(Number(avatarId) || 0) % AVATARS.length];
-  return `<span class="avatar-badge" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.6)}px;background:${av.bg}">${av.emoji}</span>`;
-}

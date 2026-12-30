@@ -51,7 +51,6 @@
       </div>
     </header>
 
-    <!-- Active / Resumable Live Session Banner -->
     <div id="active-session-banner" class="active-banner hidden">
       <div>
         <strong id="banner-session-title">Live Session Active</strong>
@@ -63,7 +62,6 @@
       </div>
     </div>
 
-    <!-- Create / Upload New Quiz via CSV -->
     <section class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
         <h2>Import Quiz Pack (CSV)</h2>
@@ -94,13 +92,11 @@
       </div>
     </section>
 
-    <!-- Quiz Library -->
     <section>
       <h2 style="margin-bottom:0.75rem;">Your Quiz Library</h2>
       <div id="quiz-library-grid" class="grid-3"></div>
     </section>
 
-    <!-- Interactive Question & Image Editor Console -->
     <section id="editor-console" class="card hidden">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
         <div>
@@ -156,12 +152,15 @@
     <main class="card quiz-card">
       <div class="timer-track"><div class="timer-fill" id="host-timer-fill"></div></div>
 
-      <!-- Lobby with QR Code -->
+      <!-- Lobby with Stretchable QR + PIN -->
       <div id="host-lobby" class="grid-2" style="margin:auto; width:100%; align-items:center;">
         <div style="text-align:center; display:flex; flex-direction:column; gap:0.6rem; align-items:center;">
-          <span class="muted small">Scan QR Code or open URL with PIN</span>
-          <div class="qr-box" id="qr-container"></div>
-          <div class="pin-display" id="host-pin-big">000000</div>
+          <div class="qr-resize-wrap" id="qr-resize-wrap">
+            <span class="muted small">Scan QR Code or open URL with PIN</span>
+            <div class="qr-box" id="qr-container"></div>
+            <div class="pin-display" id="host-pin-big">000000</div>
+            <div class="qr-puller" id="qr-puller" title="Drag to stretch QR & PIN">↘</div>
+          </div>
           <p class="muted small" id="join-url-label" style="word-break:break-all;"></p>
         </div>
         <div style="display:flex; flex-direction:column; gap:0.75rem;">
@@ -182,16 +181,17 @@
         </div>
         <h2 class="question-text" id="host-question-text"></h2>
         <div class="options-grid" id="host-options-grid"></div>
+        <div id="host-reveal-top5" class="leaderboard hidden"></div>
         <div class="note-card hidden" id="host-note-card">
           <div class="note-header">💡 Behind the Scenes</div>
           <p class="note-text" id="host-note-text"></p>
         </div>
       </div>
 
-      <!-- Final Leaderboard -->
-      <div id="host-leaderboard-area" class="hidden" style="display:flex; flex-direction:column; gap:0.75rem; height:100%; min-height:0;">
-        <h2>🏆 Final Leaderboard</h2>
-        <div id="host-leaderboard" class="leaderboard"></div>
+      <!-- Final Podium Leaderboard -->
+      <div id="host-leaderboard-area" class="hidden" style="display:flex; flex-direction:column; gap:0.75rem; height:100%; min-height:0; justify-content:center;">
+        <h2 style="text-align:center;">🏆 Final Podium</h2>
+        <div id="host-leaderboard"></div>
       </div>
     </main>
 
