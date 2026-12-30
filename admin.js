@@ -42,7 +42,9 @@ const STORAGE_SETTINGS_KEY = "bharat_iq_host_settings";
 
 const DEFAULT_SETTINGS = {
   theme: "midnight",
-  showOnPlayer: false
+  autoReveal: true,
+  speedScoring: true,
+  showImages: true
 };
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -102,7 +104,9 @@ let editingQuestions = [];
 function applySettingsToUI() {
   document.body.dataset.theme = settings.theme || "midnight";
   document.getElementById("admin-theme-select").value = settings.theme || "midnight";
-  document.getElementById("setting-show-on-player").checked = !!settings.showOnPlayer;
+  document.getElementById("setting-auto-reveal").checked = !!settings.autoReveal;
+  document.getElementById("setting-speed-scoring").checked = !!settings.speedScoring;
+  document.getElementById("setting-show-images").checked = !!settings.showImages;
 }
 applySettingsToUI();
 
@@ -145,7 +149,9 @@ settingsModal.addEventListener("click", (e) => {
 document.getElementById("save-settings-btn").addEventListener("click", async () => {
   settings = {
     theme: document.getElementById("admin-theme-select").value,
-    showOnPlayer: document.getElementById("setting-show-on-player").checked
+    autoReveal: document.getElementById("setting-auto-reveal").checked,
+    speedScoring: document.getElementById("setting-speed-scoring").checked,
+    showImages: document.getElementById("setting-show-images").checked
   };
   localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
   applySettingsToUI();
@@ -153,7 +159,8 @@ document.getElementById("save-settings-btn").addEventListener("click", async () 
   if (activeSessionPin) {
     await update(ref(db, `sessions/${activeSessionPin}`), {
       theme: settings.theme,
-      showOnPlayer: settings.showOnPlayer
+      speedScoring: settings.speedScoring,
+      autoReveal: settings.autoReveal
     });
   }
   closeSettings();
@@ -506,7 +513,8 @@ async function startHostSession(quiz) {
     status: "lobby",
     currentIndex: 0,
     questionStartedAt: null,
-    showOnPlayer: !!settings.showOnPlayer,
+    speedScoring: settings.speedScoring,
+    autoReveal: settings.autoReveal,
     questions: quiz.questions,
     createdAt: Date.now()
   };
@@ -537,7 +545,7 @@ function enterHostView(pin, sessionObj) {
   listenAsHost(pin);
 }
 
-function animateValue(el, start, end, duration = 700) {
+function animateValue(el, start, end, duration = 650) {
   if (start === end) { el.textContent = `${end} pts`; return; }
   const t0 = performance.now();
   const step = (now) => {
@@ -568,20 +576,20 @@ function listenAsHost(pin) {
     document.getElementById("host-player-count").textContent =
       s.status === "question" ? `${answeredCount}/${players.length} answered` : `${players.length} players`;
 
-    // Lobby player chips with deterministic join caricatures
     const pList = document.getElementById("host-player-list");
     pList.innerHTML = "";
     players.forEach(p => {
       const chip = document.createElement("span");
-      chip.className = "player-chip host-pop";
-      chip.innerHTML = `${renderAvatarHTML(p.avatarId, 32)}<span>${p.name}</span>`;
+      chip.className = "player-chip";
+      chip.innerHTML = `${renderAvatarHTML(p.avatarId, 28)}<span>${p.name}</span>`;
       pList.appendChild(chip);
     });
 
-    // Auto-reveal when every joined player has submitted
+    const autoRevealEnabled = s.autoReveal !== false && settings.autoReveal;
     const revealKey = `${pin}_${idx}`;
     if (
       s.status === "question" &&
+      autoRevealEnabled &&
       players.length > 0 &&
       answeredCount >= players.length &&
       autoRevealTriggeredForKey !== revealKey
@@ -629,7 +637,7 @@ function listenAsHost(pin) {
           <div class="podium-stage">
             ${podiumOrder.map(({ p, rank }) => `
               <div class="podium-slot rank-${rank}">
-                ${renderAvatarHTML(p.avatarId, rank === 1 ? 62 : 50)}
+                ${renderAvatarHTML(p.avatarId, rank === 1 ? 58 : 48)}
                 <strong style="text-align:center;">${p.name}</strong>
                 <div class="podium-block">
                   <div style="font-size:1.5rem;">#${rank}</div>
@@ -676,7 +684,7 @@ function listenAsHost(pin) {
 
     const mediaSlot = document.getElementById("host-media-slot");
     const imgEl = document.getElementById("host-stage-image");
-    const imgSrc = isRevealed && q.revealImage ? q.revealImage : q.questionImage;
+    const imgSrc = settings.showImages ? (isRevealed && q.revealImage ? q.revealImage : q.questionImage) : "";
     if (imgSrc) { imgEl.src = imgSrc; mediaSlot.classList.remove("hidden"); }
     else mediaSlot.classList.add("hidden");
 
@@ -692,11 +700,9 @@ function listenAsHost(pin) {
       grid.appendChild(div);
     });
 
-    // Dynamic animated Top 5 Leaderboard after every question reveal
-    const top5Wrap = document.getElementById("host-reveal-top5-wrap");
     const top5Box = document.getElementById("host-reveal-top5");
     if (isRevealed) {
-      top5Wrap.classList.remove("hidden");
+      top5Box.classList.remove("hidden");
       if (lastRevealRenderedKey !== revealKey) {
         lastRevealRenderedKey = revealKey;
         const top5 = [...players].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 5);
@@ -706,27 +712,25 @@ function listenAsHost(pin) {
           const to = p.score || 0;
           const delta = to - from;
           prevScores[p.id] = to;
-
           const row = document.createElement("div");
-          row.className = "lb-row lb-animate";
-          row.style.animationDelay = `${rIdx * 0.09}s`;
+          row.className = "lb-row";
           row.innerHTML = `
-            <div style="display:flex;align-items:center;gap:0.65rem;">
-              <span style="min-width:26px;">#${rIdx + 1}</span>
+            <div style="display:flex;align-items:center;gap:0.6rem;">
+              <span>#${rIdx + 1}</span>
               ${renderAvatarHTML(p.avatarId, 34)}
               <span>${p.name}</span>
             </div>
-            <div style="display:flex;align-items:center;gap:0.55rem;">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
               ${delta > 0 ? `<span class="score-delta">+${delta}</span>` : ""}
               <span class="score-val">${from} pts</span>
             </div>
           `;
           top5Box.appendChild(row);
-          animateValue(row.querySelector(".score-val"), from, to, 750);
+          animateValue(row.querySelector(".score-val"), from, to, 650);
         });
       }
     } else {
-      top5Wrap.classList.add("hidden");
+      top5Box.classList.add("hidden");
     }
 
     const noteCard = document.getElementById("host-note-card");
@@ -770,7 +774,6 @@ document.getElementById("start-game-btn").addEventListener("click", () => {
 document.getElementById("host-prev-btn").addEventListener("click", () => {
   if (!activeSessionPin) return;
   autoRevealTriggeredForKey = null;
-  lastRevealRenderedKey = null;
   update(ref(db, `sessions/${activeSessionPin}`), { status: "question", currentIndex: Math.max(0, activeQIndex - 1), questionStartedAt: Date.now() });
 });
 document.getElementById("host-reveal-btn").addEventListener("click", () => {
@@ -781,7 +784,6 @@ document.getElementById("host-next-btn").addEventListener("click", () => {
   if (!activeSessionPin || !activeQuiz) return;
   const next = activeQIndex + 1;
   autoRevealTriggeredForKey = null;
-  lastRevealRenderedKey = null;
   if (next >= (activeQuiz.questions || []).length) update(ref(db, `sessions/${activeSessionPin}`), { status: "finished" });
   else update(ref(db, `sessions/${activeSessionPin}`), { status: "question", currentIndex: next, questionStartedAt: Date.now() });
 });
