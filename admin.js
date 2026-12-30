@@ -781,3 +781,29 @@ document.getElementById("host-back-studio-btn").addEventListener("click", () => 
   dashboardView.classList.remove("hidden");
   checkResumableSession();
 });
+
+const qrWrap = document.getElementById("qr-resize-wrap");
+const qrPuller = document.getElementById("qr-puller");
+let draggingQR = false, startX = 0, startY = 0, startScale = 1, curScale = 1;
+
+if (qrPuller && qrWrap) {
+  qrPuller.addEventListener("pointerdown", (e) => {
+    draggingQR = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    startScale = curScale;
+    qrPuller.setPointerCapture(e.pointerId);
+  });
+
+  qrPuller.addEventListener("pointermove", (e) => {
+    if (!draggingQR) return;
+    const delta = Math.max(e.clientX - startX, e.clientY - startY);
+    curScale = Math.max(0.75, Math.min(2.2, startScale + delta / 180));
+    qrWrap.style.setProperty("--qr-scale", curScale.toFixed(3));
+  });
+
+  qrPuller.addEventListener("pointerup", (e) => {
+    draggingQR = false;
+    qrPuller.releasePointerCapture(e.pointerId);
+  });
+}
