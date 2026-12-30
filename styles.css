@@ -546,3 +546,29 @@ textarea { resize: vertical; min-height: 68px; }
   border-radius: 10px;
 }
 .toggle-row input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; }
+
+/* Host-only lobby caricature entrance */
+.host-pop {
+  animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Host-only animated leaderboard rows after each question */
+.lb-row.lb-animate {
+  opacity: 0;
+  transform: translateX(-18px);
+  animation: lbSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes lbSlideIn {
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Strip animations on player devices for snappy mobile response */
+#play-view .option-btn,
+#play-view .timer-fill {
+  transition: none !important;
+  animation: none !important;
+}
